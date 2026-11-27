@@ -65,6 +65,9 @@ the other lectures still publish, and the run is marked with a red ✗ in the Ac
 publish again without a new commit, use **Run workflow** on "Publish lectures" in the Actions
 tab rather than re-running an old run.
 
+A green run can still show a "No artifacts named …" error. GitHub was slow to list the upload,
+and the run tried the publish again and got it out. Only a red ✗ means something didn't publish.
+
 ## Changing the engine version
 
 The engine version is pinned in `package.json` and `package-lock.json`. Editing the version in

@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy_again.outputs.page_url || steps.deploy_last.outputs.page_url }}
     steps:
       - name: Refuse to re-run a run that main has moved past
         if: github.run_attempt != '1'
@@ -56,7 +56,32 @@ jobs:
         with:
           path: _site
           name: pages-html-${{ github.run_attempt }}
+      # GitHub can take seconds to list an artifact just uploaded, and
+      # deploy-pages looks it up only once, failing with "No artifacts named
+      # ... were found" (actions/deploy-pages#451; the PDF publish failed so on
+      # 2026-11-25 and 11-27). So the publish is tried again after 10 s and
+      # after 60 s. A try that can't find the artifact publishes nothing, so
+      # trying again is safe; its error stays on the run even when a later try
+      # succeeds.
       - id: deploy
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+        with:
+          artifact_name: pages-html-${{ github.run_attempt }}
+      - name: Wait before publishing again
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 10
+      - id: deploy_again
+        if: steps.deploy.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+        with:
+          artifact_name: pages-html-${{ github.run_attempt }}
+      - name: Wait before publishing a last time
+        if: steps.deploy_again.outcome == 'failure'
+        run: sleep 60
+      - id: deploy_last
+        if: steps.deploy_again.outcome == 'failure'
         uses: actions/deploy-pages@v4
         with:
           artifact_name: pages-html-${{ github.run_attempt }}
@@ -75,7 +100,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy_again.outputs.page_url || steps.deploy_last.outputs.page_url }}
     steps:
       - name: Refuse to re-run a run that main has moved past
         if: github.run_attempt != '1'
@@ -120,8 +145,27 @@ jobs:
         with:
           path: _site
           name: pages-full-${{ github.run_attempt }}
+      # tried again after 10 s and 60 s, as in the html job
       - id: deploy
         if: steps.gate.outputs.make == 'true'
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+        with:
+          artifact_name: pages-full-${{ github.run_attempt }}
+      - name: Wait before publishing again
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 10
+      - id: deploy_again
+        if: steps.deploy.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+        with:
+          artifact_name: pages-full-${{ github.run_attempt }}
+      - name: Wait before publishing a last time
+        if: steps.deploy_again.outcome == 'failure'
+        run: sleep 60
+      - id: deploy_last
+        if: steps.deploy_again.outcome == 'failure'
         uses: actions/deploy-pages@v4
         with:
           artifact_name: pages-full-${{ github.run_attempt }}
